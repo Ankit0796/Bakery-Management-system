@@ -3,35 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Private bakery management dashboard for orders, expenses and ingredient inventory.">
+  <meta name="description" content="Bakery management dashboard for orders, expenses and ingredient inventory.">
   <title>Crumb & Co. | Bakery Studio</title>
   <link rel="stylesheet" href="assets/css/style.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
 
-<div id="authGate" class="auth-gate">
-  <div class="auth-card">
-    <div class="auth-logo">✦</div>
-    <h2>Crumb & Co.</h2>
-    <p>Bakery Studio · Owner access</p>
-    <form id="pinLoginForm" autocomplete="off">
-      <label for="ownerPin" style="display:block;text-align:left;font-size:12px;font-weight:650;margin:0 0 7px">Access PIN</label>
-      <input id="ownerPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
-        placeholder="Enter your bakery PIN" required
-        style="width:100%;padding:12px;border:1px solid #dedfdc;border-radius:8px;margin-bottom:13px;text-align:center;letter-spacing:5px;font-size:20px">
-      <button class="btn" type="submit" style="width:100%">Unlock dashboard</button>
-    </form>
-    <div id="pinError" class="auth-note" role="alert">Enter the PIN provided by the bakery administrator.</div>
-    <div class="auth-note">Your PIN is verified by the private backend. Do not share it or store it in the public repository.</div>
-  </div>
-</div>
 <iframe id="apiFrame" name="apiFrame" title="Secure API transport" style="display:none"></iframe>
 <form id="apiForm" method="post" target="apiFrame" style="display:none">
   <input id="apiPayload" name="payload" type="hidden">
 </form>
 
-<div id="appShell" class="app hidden">
+<div id="appShell" class="app">
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy"><strong>Crumb & Co.</strong><small>BAKERY STUDIO</small></div></div>
     <div class="nav-label">Workspace</div>
@@ -47,7 +31,7 @@
     <div class="sidebar-foot">Your bakery, beautifully organised.<br>Connected to Google Sheets</div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><div class="crumb">BAKERY MANAGEMENT / <span id="crumb">OVERVIEW</span></div><h1 id="topTitle">Dashboard</h1></div><div class="owner"><div class="avatar">O</div><span class="owner-label">Owner account</span><button class="signout" onclick="signOutOwner()">Sign out</button></div></header>
+    <header class="topbar"><div><div class="crumb">BAKERY MANAGEMENT / <span id="crumb">OVERVIEW</span></div><h1 id="topTitle">Dashboard</h1></div><div class="owner"><div class="avatar">O</div><span class="owner-label">Owner account</span></div></header>
     <div class="content">
       <section id="dashboard" class="page">
         <div class="welcome"><div><h2>Good day. Here's your bakery at a glance.</h2><p id="todayLabel">Your business performance overview.</p></div><button class="btn" onclick="openOrderModal()">＋ New cake order</button></div>
