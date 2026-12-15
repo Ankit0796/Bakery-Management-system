@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Private bakery management dashboard for orders, expenses and ingredient inventory.">
+  <title>Crumb & Co. | Bakery Studio</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div id="authGate" class="auth-gate">
+  <div class="auth-card">
+    <div class="auth-logo">✦</div>
+    <h2>Crumb & Co.</h2>
+    <p>Bakery Studio · Owner access</p>
+    <form id="pinLoginForm" autocomplete="off">
+      <label for="ownerPin" style="display:block;text-align:left;font-size:12px;font-weight:650;margin:0 0 7px">Access PIN</label>
+      <input id="ownerPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12"
+        placeholder="Enter your bakery PIN" required
+        style="width:100%;padding:12px;border:1px solid #dedfdc;border-radius:8px;margin-bottom:13px;text-align:center;letter-spacing:5px;font-size:20px">
+      <button class="btn" type="submit" style="width:100%">Unlock dashboard</button>
+    </form>
+    <div id="pinError" class="auth-note" role="alert">Enter the PIN provided by the bakery administrator.</div>
+    <div class="auth-note">Your PIN is verified by the private backend. Do not share it or store it in the public repository.</div>
+  </div>
+</div>
+<iframe id="apiFrame" name="apiFrame" title="Secure API transport" style="display:none"></iframe>
+<form id="apiForm" method="post" target="apiFrame" style="display:none">
+  <input id="apiPayload" name="payload" type="hidden">
+</form>
+
+<div id="appShell" class="app hidden">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy"><strong>Crumb & Co.</strong><small>BAKERY STUDIO</small></div></div>
+    <div class="nav-label">Workspace</div>
+    <nav class="nav" id="nav">
+      <button class="active" data-page="dashboard"><span class="ico">▦</span><span class="nav-text">Dashboard</span></button>
+      <button data-page="orders"><span class="ico">▤</span><span class="nav-text">Cake orders</span></button>
+      <button data-page="expenses"><span class="ico">↗</span><span class="nav-text">Expenses</span></button>
+      <button data-page="ingredients"><span class="ico">◈</span><span class="nav-text">Ingredients</span></button>
+      <button data-page="recipes"><span class="ico">♧</span><span class="nav-text">Recipes & costing</span></button>
+      <button data-page="customers"><span class="ico">♙</span><span class="nav-text">Customers</span></button>
+      <button data-page="reports"><span class="ico">▥</span><span class="nav-text">Reports</span></button>
+    </nav>
+    <div class="sidebar-foot">Your bakery, beautifully organised.<br>Connected to Google Sheets</div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><div class="crumb">BAKERY MANAGEMENT / <span id="crumb">OVERVIEW</span></div><h1 id="topTitle">Dashboard</h1></div><div class="owner"><div class="avatar">O</div><span class="owner-label">Owner account</span><button class="signout" onclick="signOutOwner()">Sign out</button></div></header>
+    <div class="content">
+      <section id="dashboard" class="page">
+        <div class="welcome"><div><h2>Good day. Here's your bakery at a glance.</h2><p id="todayLabel">Your business performance overview.</p></div><button class="btn" onclick="openOrderModal()">＋ New cake order</button></div>
+        <div class="metrics">
+          <div class="metric"><div class="metric-head"><span>Sales this month</span><span class="metric-icon">₹</span></div><div class="metric-value" id="mSales">₹0</div><div class="metric-note">Based on recorded orders</div></div>
+          <div class="metric"><div class="metric-head"><span>Expenses this month</span><span class="metric-icon">↗</span></div><div class="metric-value" id="mExpenses">₹0</div><div class="metric-note">Operating + ingredient costs</div></div>
+          <div class="metric"><div class="metric-head"><span>Estimated net profit</span><span class="metric-icon">◒</span></div><div class="metric-value" id="mProfit">₹0</div><div class="metric-note" id="profitNote">Sales less recorded expenses</div></div>
+          <div class="metric"><div class="metric-head"><span>Open orders</span><span class="metric-icon">▤</span></div><div class="metric-value" id="mOrders">0</div><div class="metric-note">Pending, confirmed or preparing</div></div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="panel"><div class="panel-head"><div><h3>Sales & expenses</h3><div class="panel-sub">Monthly comparison · current year</div></div><span class="pill">This year</span></div><div class="chart-wrap"><canvas id="salesChart"></canvas></div></div>
+          <div class="panel"><div class="panel-head"><div><h3>Ingredient stock alerts</h3><div class="panel-sub">Items at or below reorder level</div></div><button class="btn secondary small" onclick="showPage('ingredients')">View stock</button></div><div id="stockAlerts" class="activity-list"><div class="empty">No stock data yet.</div></div></div>
+        </div>
+        <div class="panel"><div class="panel-head"><div><h3>Recent cake orders</h3><button class="btn secondary small" onclick="showPage('orders')">View all orders</button></div></div><div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Delivery date</th><th>Amount</th><th>Status</th></tr></thead><tbody id="recentOrders"></tbody></table></div></div>
+      </section>
+      <section id="orders" class="page hidden">
+        <div class="page-head"><div><h2>Cake orders</h2><p>Manage custom cakes, deposits, balances and delivery dates.</p></div><button class="btn" onclick="openOrderModal()">＋ Add order</button></div>
+        <div class="panel"><div class="panel-head"><h3>All orders</h3><input class="search" id="orderSearch" placeholder="Search order or customer…" oninput="renderOrders()"></div><div class="table-wrap"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Cake details</th><th>Delivery</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th></th></tr></thead><tbody id="ordersTable"></tbody></table></div></div>
+      </section>
+      <section id="expenses" class="page hidden">
+        <div class="page-head"><div><h2>Expenses</h2><p>Track ingredients, packaging, utilities, wages and other costs.</p></div><button class="btn" onclick="openExpenseModal()">＋ Add expense</button></div>
+        <div class="panel"><div class="panel-head"><h3>Expense ledger</h3><input class="search" id="expenseSearch" placeholder="Search expenses…" oninput="renderExpenses()"></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Payment method</th><th>Amount</th></tr></thead><tbody id="expensesTable"></tbody></table></div></div>
+      </section>
+      <section id="ingredients" class="page hidden">
+        <div class="page-head"><div><h2>Ingredient inventory</h2><p>Monitor raw materials and record stock purchases or usage.</p></div><button class="btn" onclick="openIngredientModal()">＋ Add ingredient</button></div>
+        <div class="notice">Stock quantities are tracked in the unit you choose (kg, g, litre, ml, pieces, etc.). Record purchases as stock additions. Recipe usage can be connected to orders in the next iteration.</div>
+        <div class="panel"><div class="panel-head"><h3>Ingredient stock</h3><button class="btn secondary small" onclick="openStockModal()">＋ Stock movement</button></div><div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Category</th><th>Available</th><th>Reorder at</th><th>Unit cost</th><th>Stock value</th><th>Status</th></tr></thead><tbody id="ingredientsTable"></tbody></table></div></div>
+      </section>
+      <section id="recipes" class="page hidden">
+        <div class="page-head"><div><h2>Recipes & costing</h2><p>Build ingredient-based recipes and estimate the cost of each cake.</p></div><button class="btn" onclick="openRecipeModal()">＋ Add recipe</button></div>
+        <div class="panel"><div class="panel-head"><h3>Recipe library</h3></div><div class="table-wrap"><table><thead><tr><th>Recipe</th><th>Yield</th><th>Ingredients</th><th>Estimated batch cost</th><th>Cost per unit</th></tr></thead><tbody id="recipesTable"></tbody></table></div></div>
+      </section>
+      <section id="customers" class="page hidden">
+        <div class="page-head"><div><h2>Customers</h2><p>Keep customer contact details and order history in one place.</p></div><button class="btn" onclick="openCustomerModal()">＋ Add customer</button></div>
+        <div class="panel"><div class="panel-head"><h3>Customer directory</h3><input class="search" id="customerSearch" placeholder="Search customers…" oninput="renderCustomers()"></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Email</th><th>Orders</th><th>Total sales</th></tr></thead><tbody id="customersTable"></tbody></table></div></div>
+      </section>
+      <section id="reports" class="page hidden">
+        <div class="page-head"><div><h2>Business reports</h2><p>Review revenue, recorded expenses and estimated profit.</p></div><button class="btn secondary" onclick="window.print()">Print report</button></div>
+        <div class="metrics"><div class="metric"><div class="metric-head">All-time sales</div><div class="metric-value" id="rSales">₹0</div></div><div class="metric"><div class="metric-head">All-time expenses</div><div class="metric-value" id="rExpenses">₹0</div></div><div class="metric"><div class="metric-head">Estimated profit</div><div class="metric-value" id="rProfit">₹0</div></div><div class="metric"><div class="metric-head">Orders recorded</div><div class="metric-value" id="rOrders">0</div></div></div>
+        <div class="panel"><div class="panel-head"><h3>Monthly summary</h3></div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Sales</th><th>Expenses</th><th>Estimated profit</th></tr></thead><tbody id="reportTable"></tbody></table></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modal-head"><h3 id="modalTitle">Add record</h3><button class="close" onclick="closeModal()">×</button></div><div id="modalBody"></div><div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn" id="modalSave">Save record</button></div></div></div>
+
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
