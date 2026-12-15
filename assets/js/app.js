@@ -3,17 +3,15 @@ let DATA={orders:[],expenses:[],ingredients:[],recipes:[],customers:[]}, chart;
 const DEMO=false;
 
 const API_URL = window.BAKERY_API_URL || 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
-let ownerPin = '';
 const pendingApi = new Map();
 let apiQueue = Promise.resolve();
 function callServer(fn,args=[]){
   const task = () => new Promise((resolve,reject) => {
-    if(!ownerPin) return reject(new Error('Enter the bakery access PIN first.'));
     if(!API_URL.startsWith('https://script.google.com/')) return reject(new Error('Set the Apps Script web-app URL in assets/js/config.js.'));
     const requestId = 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     const timer = setTimeout(() => { pendingApi.delete(requestId); reject(new Error('Backend timed out. Please try again.')); }, 35000);
     pendingApi.set(requestId,{resolve,reject,timer});
-    $('apiPayload').value = JSON.stringify({requestId, fn, args, pin:ownerPin});
+    $('apiPayload').value = JSON.stringify({requestId, fn, args});
     $('apiForm').action = API_URL;
     $('apiForm').submit();
   });
@@ -22,39 +20,19 @@ function callServer(fn,args=[]){
   return result;
 }
 window.addEventListener('message', event => {
-  // The response is accepted only from the hidden API iframe belonging to this page.
-  if(event.source !== $('apiFrame').contentWindow || !event.data || !event.data.requestId) return;
+  // Apps Script HtmlService responses run in a nested Google sandbox iframe,
+  // so event.source is not the outer apiFrame.contentWindow. Accept only
+  // Google-origin messages that match a currently pending, unguessable request ID.
+  const isGoogleOrigin = event.origin === 'https://script.google.com' ||
+    event.origin === 'https://script.googleusercontent.com' ||
+    event.origin.endsWith('.googleusercontent.com');
+  if(!isGoogleOrigin || !event.data || typeof event.data.requestId !== 'string') return;
   const pending = pendingApi.get(event.data.requestId);
   if(!pending) return;
   clearTimeout(pending.timer); pendingApi.delete(event.data.requestId);
   if(event.data.ok) pending.resolve(event.data.data);
   else pending.reject(new Error(event.data.error || 'The backend request failed.'));
 });
-async function handlePinLogin(event){
-  event.preventDefault();
-  const pin=$('ownerPin').value.trim();
-  $('pinError').textContent='Checking PIN…';
-  ownerPin=pin;
-  try{
-    const data=await callServer('getAppData');
-    DATA={...DATA,...data};
-    refreshAll();
-    $('authGate').classList.add('hidden');
-    $('appShell').classList.remove('hidden');
-    $('pinError').textContent='';
-  }catch(e){
-    ownerPin='';
-    $('pinError').textContent=e.message||'Unable to verify PIN. Check your backend configuration.';
-  }
-}
-function signOutOwner(){
-  ownerPin='';
-  $('ownerPin').value='';
-  DATA={orders:[],expenses:[],ingredients:[],recipes:[],customers:[]};
-  $('appShell').classList.add('hidden');
-  $('authGate').classList.remove('hidden');
-}
-
 async function loadData(){try{const d=await callServer('getAppData');DATA={...DATA,...d};refreshAll()}catch(e){console.error(e);toast(e.message||'Could not load data. Check Apps Script deployment.')}} 
 function toast(msg){let el=document.createElement('div');el.textContent=msg;Object.assign(el.style,{position:'fixed',bottom:'22px',right:'22px',background:'#20242b',color:'#fff',padding:'12px 16px',borderRadius:'9px',zIndex:99,boxShadow:'0 5px 20px #0002'});document.body.append(el);setTimeout(()=>el.remove(),3500)}
 function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==page));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let title=({dashboard:'Dashboard',orders:'Cake orders',expenses:'Expenses',ingredients:'Ingredients',recipes:'Recipes & costing',customers:'Customers',reports:'Reports'})[page];$('topTitle').textContent=title;$('crumb').textContent=title.toUpperCase()}
@@ -82,4 +60,4 @@ function openCustomerModal(){openModal('Add customer',[{name:'name',label:'Custo
 function openRecipeModal(){let opts=DATA.ingredients.map(i=>i.name);if(!opts.length){toast('Add ingredients before creating recipes.');return}openModal('Add recipe',[{name:'name',label:'Recipe name',required:true},{name:'yieldQty',label:'Number of cakes / units per batch',type:'number',value:1,required:true},{name:'ingredientsText',label:'Ingredients and quantities (e.g. Flour 500g, sugar 200g)',full:true,required:true}],d=>callServer('addRecipe',[d]))}
 async function updateStatus(id,status){try{await callServer('updateOrderStatus',[id,status]);await loadData()}catch(e){toast(e.message)}}
 async function deleteRecord(type,id){if(!confirm('Delete this record? This cannot be undone.'))return;try{await callServer('deleteRecord',[type,id]);await loadData();toast('Record deleted.')}catch(e){toast(e.message)}}
-window.addEventListener('load',()=>{ $('pinLoginForm').addEventListener('submit',handlePinLogin); });
+window.addEventListener('load',()=>{ loadData(); });
