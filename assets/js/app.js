@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleStr
 let DATA={orders:[],expenses:[],ingredients:[],recipes:[],customers:[],menuItems:[]}, chart;
 const DEMO=false;
 
-const API_URL = window.BAKERY_API_URL || 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
+const API_URL = window.BAKERY_API_URL || 'https://script.google.com/macros/s/AKfycbzRhlnWoOBW55tQOyan9ArZL_Thidjq1QMqiVwZceBuIeqcTGqf6rbfsLvPSInDHmGN/exec';
 const pendingApi = new Map();
 let apiQueue = Promise.resolve();
 function callServer(fn,args=[]){
@@ -111,6 +111,6 @@ function openIngredientModal(){openModal('Add ingredient',[{name:'name',label:'I
 function openStockModal(){let opts=DATA.ingredients.map(i=>i.name);if(!opts.length){toast('Add an ingredient first.');return}openModal('Record stock movement',[{name:'ingredientName',label:'Ingredient',type:'select',options:opts},{name:'movementType',label:'Movement',type:'select',options:['Purchase / Add','Usage / Remove','Adjustment']},{name:'quantity',label:'Quantity',type:'number',step:'0.001',required:true},{name:'unitCost',label:'Unit cost (₹) — for purchases',type:'number',step:'0.01',value:0},{name:'date',label:'Date',type:'date',value:today()},{name:'notes',label:'Notes'}],d=>callServer('addStockMovement',[d]))}
 function openCustomerModal(){openModal('Add customer',[{name:'name',label:'Customer name',required:true},{name:'phone',label:'Phone number',required:true},{name:'email',label:'Email'},{name:'notes',label:'Notes',full:true}],d=>callServer('addCustomer',[d]))}
 function openRecipeModal(){let opts=DATA.ingredients.map(i=>i.name);if(!opts.length){toast('Add ingredients before creating recipes.');return}openModal('Add recipe',[{name:'name',label:'Recipe name',required:true},{name:'yieldQty',label:'Number of cakes / units per batch',type:'number',value:1,required:true},{name:'ingredientsText',label:'Ingredients and quantities (e.g. Flour 500g, sugar 200g)',full:true,required:true}],d=>callServer('addRecipe',[d]))}
-async function updateStatus(id,status){try{await callServer('updateOrderStatus',[id,status]);await loadData()}catch(e){toast(e.message)}}
+async function updateStatus(id,status){try{await callServer('updateOrderStatus',[id,status]);await loadData();if(status==='Delivered')toast('Order marked delivered. Outstanding balance has been moved to paid.');}catch(e){toast(e.message)}}
 async function deleteRecord(type,id){if(!confirm('Delete this record? This cannot be undone.'))return;try{await callServer('deleteRecord',[type,id]);await loadData();toast('Record deleted.')}catch(e){toast(e.message)}}
 window.addEventListener('load',()=>{ loadData(); });
