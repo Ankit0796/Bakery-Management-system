@@ -23,6 +23,7 @@
       <button class="active" data-page="dashboard"><span class="ico">▦</span><span class="nav-text">Dashboard</span></button>
       <button data-page="orders"><span class="ico">▤</span><span class="nav-text">Cake orders</span></button>
       <button data-page="expenses"><span class="ico">↗</span><span class="nav-text">Expenses</span></button>
+      <button data-page="menu"><span class="ico">☷</span><span class="nav-text">Menu & prices</span></button>
       <button data-page="ingredients"><span class="ico">◈</span><span class="nav-text">Ingredients</span></button>
       <button data-page="recipes"><span class="ico">♧</span><span class="nav-text">Recipes & costing</span></button>
       <button data-page="customers"><span class="ico">♙</span><span class="nav-text">Customers</span></button>
@@ -30,9 +31,8 @@
     </nav>
     <div class="sidebar-foot">Your bakery, beautifully organised.<br>Connected to Google Sheets</div>
   </aside>
-  <button class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Close navigation" tabindex="-1"></button>
   <main class="main">
-    <header class="topbar"><button class="mobile-menu" id="mobileMenu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button><div class="topbar-title"><div class="crumb">BAKERY MANAGEMENT / <span id="crumb">OVERVIEW</span></div><h1 id="topTitle">Dashboard</h1></div><div class="owner"><div class="avatar">O</div><span class="owner-label">Owner account</span></div></header>
+    <header class="topbar"><div><div class="crumb">BAKERY MANAGEMENT / <span id="crumb">OVERVIEW</span></div><h1 id="topTitle">Dashboard</h1></div><div class="owner"><div class="avatar">O</div><span class="owner-label">Owner account</span></div></header>
     <div class="content">
       <section id="dashboard" class="page">
         <div class="welcome"><div><h2>Good day. Here's your bakery at a glance.</h2><p id="todayLabel">Your business performance overview.</p></div><button class="btn" onclick="openOrderModal()">＋ New cake order</button></div>
@@ -55,6 +55,11 @@
       <section id="expenses" class="page hidden">
         <div class="page-head"><div><h2>Expenses</h2><p>Track ingredients, packaging, utilities, wages and other costs.</p></div><button class="btn" onclick="openExpenseModal()">＋ Add expense</button></div>
         <div class="panel"><div class="panel-head"><h3>Expense ledger</h3><input class="search" id="expenseSearch" placeholder="Search expenses…" oninput="renderExpenses()"></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Payment method</th><th>Amount</th><th>Action</th></tr></thead><tbody id="expensesTable"></tbody></table></div></div>
+      </section>
+      <section id="menu" class="page hidden">
+        <div class="page-head"><div><h2>Menu & prices</h2><p>Manage dishes and their current selling prices.</p></div><button class="btn" onclick="openMenuItemModal()">＋ Add menu item</button></div>
+        <div class="panel"><div class="panel-head"><h3>Bakery menu</h3><input class="search" id="menuSearch" placeholder="Search menu items…" oninput="renderMenuItems()"></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Dish</th><th>Serving / pack</th><th>Price</th><th>Status</th><th>Action</th></tr></thead><tbody id="menuItemsTable"></tbody></table></div></div>
+        <div class="notice">Prices changed here apply to new orders. Existing orders keep their original prices.</div>
       </section>
       <section id="ingredients" class="page hidden">
         <div class="page-head"><div><h2>Ingredient inventory</h2><p>Monitor raw materials and record stock purchases or usage.</p></div><button class="btn" onclick="openIngredientModal()">＋ Add ingredient</button></div>
