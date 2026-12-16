@@ -36,7 +36,11 @@ window.addEventListener('message', event => {
 async function loadData(){try{const d=await callServer('getAppData');DATA={...DATA,...d};refreshAll()}catch(e){console.error(e);toast(e.message||'Could not load data. Check Apps Script deployment.')}} 
 function toast(msg){let el=document.createElement('div');el.textContent=msg;Object.assign(el.style,{position:'fixed',bottom:'22px',right:'22px',background:'#20242b',color:'#fff',padding:'12px 16px',borderRadius:'9px',zIndex:99,boxShadow:'0 5px 20px #0002'});document.body.append(el);setTimeout(()=>el.remove(),3500)}
 function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==page));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let title=({dashboard:'Dashboard',orders:'Cake orders',expenses:'Expenses',ingredients:'Ingredients',recipes:'Recipes & costing',customers:'Customers',reports:'Reports'})[page];$('topTitle').textContent=title;$('crumb').textContent=title.toUpperCase()}
-$('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)showPage(b.dataset.page)});
+$('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b){showPage(b.dataset.page);closeMobileNav()}});
+function closeMobileNav(){document.body.classList.remove('sidebar-open');const toggle=$('mobileMenu');if(toggle)toggle.setAttribute('aria-expanded','false')}
+$('mobileMenu')?.addEventListener('click',()=>{const open=!document.body.classList.contains('sidebar-open');document.body.classList.toggle('sidebar-open',open);$('mobileMenu').setAttribute('aria-expanded',String(open))});
+$('sidebarBackdrop')?.addEventListener('click',closeMobileNav);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileNav()});
 function refreshAll(){renderDashboard();renderOrders();renderExpenses();renderIngredients();renderRecipes();renderCustomers();renderReports()}
 function monthKey(d){return String(d||'').slice(0,7)}
 function sum(a,fn){return a.reduce((s,x)=>s+Number(fn(x)||0),0)}
