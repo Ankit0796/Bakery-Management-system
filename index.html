@@ -46,7 +46,7 @@
           <div class="panel"><div class="panel-head"><div><h3>Sales & expenses</h3><div class="panel-sub">Monthly comparison · current year</div></div><span class="pill">This year</span></div><div class="chart-wrap"><canvas id="salesChart"></canvas></div></div>
           <div class="panel"><div class="panel-head"><div><h3>Ingredient stock alerts</h3><div class="panel-sub">Items at or below reorder level</div></div><button class="btn secondary small" onclick="showPage('ingredients')">View stock</button></div><div id="stockAlerts" class="activity-list"><div class="empty">No stock data yet.</div></div></div>
         </div>
-        <div class="panel"><div class="panel-head"><div><h3>Recent cake orders</h3><button class="btn secondary small" onclick="showPage('orders')">View all orders</button></div></div><div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Delivery date</th><th>Amount</th><th>Status</th></tr></thead><tbody id="recentOrders"></tbody></table></div></div>
+        <div class="panel"><div class="panel-head"><div><h3>Recent cake orders</h3><button class="btn secondary small" onclick="showPage('orders')">View all orders</button></div></div><div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Delivery date</th><th>Amount</th><th>Action</th><th>Status</th></tr></thead><tbody id="recentOrders"></tbody></table></div></div>
       </section>
       <section id="orders" class="page hidden">
         <div class="page-head"><div><h2>Cake orders</h2><p>Manage custom cakes, deposits, balances and delivery dates.</p></div><button class="btn" onclick="openOrderModal()">＋ Add order</button></div>
