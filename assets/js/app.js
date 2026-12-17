@@ -33,7 +33,22 @@ window.addEventListener('message', event => {
   if(event.data.ok) pending.resolve(event.data.data);
   else pending.reject(new Error(event.data.error || 'The backend request failed.'));
 });
-async function loadData(){try{const d=await callServer('getAppData');DATA={...DATA,...d};refreshAll()}catch(e){console.error(e);toast(e.message||'Could not load data. Check Apps Script deployment.')}} 
+let initialDataLoaded = false;
+async function loadData(){
+  const appShell = $('appShell');
+  if (!initialDataLoaded && appShell) appShell.classList.add('data-loading');
+  try {
+    const d = await callServer('getAppData');
+    DATA = {...DATA, ...d};
+    refreshAll();
+    initialDataLoaded = true;
+  } catch(e) {
+    console.error(e);
+    toast(e.message || 'Could not load data. Check Apps Script deployment.');
+  } finally {
+    if (appShell) appShell.classList.remove('data-loading');
+  }
+} 
 function toast(msg){let el=document.createElement('div');el.textContent=msg;Object.assign(el.style,{position:'fixed',bottom:'22px',right:'22px',background:'#20242b',color:'#fff',padding:'12px 16px',borderRadius:'9px',zIndex:99,boxShadow:'0 5px 20px #0002'});document.body.append(el);setTimeout(()=>el.remove(),3500)}
 function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==page));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let title=({dashboard:'Dashboard',orders:'Cake orders',expenses:'Expenses',menu:'Menu & prices',ingredients:'Ingredients',recipes:'Recipes & costing',customers:'Customers',reports:'Reports'})[page];$('topTitle').textContent=title;$('crumb').textContent=title.toUpperCase()}
 $('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)showPage(b.dataset.page)});
@@ -114,3 +129,4 @@ function openRecipeModal(){let opts=DATA.ingredients.map(i=>i.name);if(!opts.len
 async function updateStatus(id,status){try{await callServer('updateOrderStatus',[id,status]);await loadData();if(status==='Delivered')toast('Order marked delivered. Outstanding balance has been moved to paid.');}catch(e){toast(e.message)}}
 async function deleteRecord(type,id){if(!confirm('Delete this record? This cannot be undone.'))return;try{await callServer('deleteRecord',[type,id]);await loadData();toast('Record deleted.')}catch(e){toast(e.message)}}
 window.addEventListener('load',()=>{ loadData(); });
+
