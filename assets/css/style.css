@@ -24,3 +24,22 @@
 .remove-order-item{width:30px;height:36px;border:1px solid var(--line);border-radius:7px;background:#fff;color:#b44b43;font-size:20px}
 .order-total-row{display:flex;justify-content:flex-end;align-items:center;gap:18px;padding-top:15px;font-size:13px}.order-total-row strong{font-size:20px;color:var(--brand-dark)}
 @media(max-width:720px){.order-items-heading{align-items:flex-start;flex-direction:column}.order-item-row{grid-template-columns:minmax(0,1fr) 72px 30px;gap:8px}.order-item-row .dish-field{grid-column:1/-1}.order-item-row .price-field{grid-column:1}.order-item-row .line-total-field{grid-column:2}.order-item-row .remove-order-item{grid-column:3;grid-row:2;align-self:end}.order-customer-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Initial data loading feedback */
+#appShell.data-loading .page:first-child {
+    opacity: .72;
+    pointer-events: none;
+}
+#appShell.data-loading::after {
+    content: "Loading bakery data…";
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 2000;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #20242b;
+    color: #fff;
+    font-size: 12px;
+    box-shadow: 0 5px 20px #0002;
+}
