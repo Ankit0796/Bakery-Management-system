@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleStr
 let DATA={orders:[],expenses:[],ingredients:[],recipes:[],customers:[],menuItems:[]}, chart;
 const DEMO=false;
 
-const API_URL = window.BAKERY_API_URL || 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
+const API_URL = window.BAKERY_API_URL || 'https://script.google.com/macros/s/AKfycbzRhlnWoOBW55tQOyan9ArZL_Thidjq1QMqiVwZceBuIeqcTGqf6rbfsLvPSInDHmGN/exec';
 const pendingApi = new Map();
 let apiQueue = Promise.resolve();
 function callServer(fn,args=[]){
@@ -131,7 +131,7 @@ function renderReports(){let sales=sum(DATA.orders.filter(o=>o.status!=='Cancell
 function openModal(title,fields,saveFn){$('modalSave').style.display='';const cancel=$('modalBackdrop').querySelector('.modal-actions .btn.secondary');if(cancel)cancel.textContent='Cancel';$('modalTitle').textContent=title;$('modalBody').innerHTML=`<div class="form-grid">${fields.map(f=>`<div class="field ${f.full?'full':''}"><label>${f.label}</label>${f.type==='select'?`<select name="${f.name}" ${f.required?'required':''}>${f.options.map(x=>`<option ${String(x)===String(f.value)?'selected':''}>${x}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type||'text'}" value="${f.value??''}" placeholder="${f.placeholder||''}" ${f.required?'required':''} ${f.step?'step="'+f.step+'"':''}>`}</div>`).join('')}</div>`;$('modalBackdrop').classList.add('show');$('modalSave').onclick=async()=>{let form=$('modalBody'),data={};for(let el of form.querySelectorAll('input,select')){if(!el.reportValidity())return;data[el.name]=el.value}try{await saveFn(data);closeModal();await loadData();toast('Saved successfully.')}catch(e){toast(e.message||String(e))}}}
 function closeModal(){$('modalBackdrop').classList.remove('show')}
 function normalizeCustomerPhoneClient(value){
-  let digits=String(value||'').replace(/\\D/g,'');
+  let digits=String(value||'').replace(/\D/g,'');
   if(digits.length===12&&digits.startsWith('91'))digits=digits.slice(2);
   if(digits.length===11&&digits.startsWith('0'))digits=digits.slice(1);
   return digits;
