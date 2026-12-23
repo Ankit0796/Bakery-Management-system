@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleStr
 let DATA={orders:[],expenses:[],ingredients:[],recipes:[],customers:[],menuItems:[]}, chart;
 const DEMO=false;
 
-const API_URL = window.BAKERY_API_URL || 'https://script.google.com/macros/s/AKfycbzRhlnWoOBW55tQOyan9ArZL_Thidjq1QMqiVwZceBuIeqcTGqf6rbfsLvPSInDHmGN/exec';
+const API_URL = window.BAKERY_API_URL || 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
 const pendingApi = new Map();
 let apiQueue = Promise.resolve();
 function callServer(fn,args=[]){
@@ -94,20 +94,60 @@ function renderCustomers(){$('customersTable').innerHTML=DATA.customers.filter(c
 function renderReports(){let sales=sum(DATA.orders.filter(o=>o.status!=='Cancelled'),o=>o.totalAmount),cost=sum(DATA.expenses,x=>x.amount);$('rSales').textContent=money(sales);$('rExpenses').textContent=money(cost);$('rProfit').textContent=money(sales-cost);$('rOrders').textContent=DATA.orders.length;let y=new Date().getFullYear();$('reportTable').innerHTML=Array.from({length:12},(_,i)=>{let m=`${y}-${String(i+1).padStart(2,'0')}`,s=sum(DATA.orders.filter(o=>monthKey(o.orderDate)===m&&o.status!=='Cancelled'),o=>o.totalAmount),e=sum(DATA.expenses.filter(x=>monthKey(x.date)===m),x=>x.amount);return `<tr><td>${new Date(y,i,1).toLocaleString('en-IN',{month:'long'})}</td><td>${money(s)}</td><td>${money(e)}</td><td><b>${money(s-e)}</b></td></tr>`}).join('')}
 function openModal(title,fields,saveFn){$('modalTitle').textContent=title;$('modalBody').innerHTML=`<div class="form-grid">${fields.map(f=>`<div class="field ${f.full?'full':''}"><label>${f.label}</label>${f.type==='select'?`<select name="${f.name}" ${f.required?'required':''}>${f.options.map(x=>`<option ${String(x)===String(f.value)?'selected':''}>${x}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type||'text'}" value="${f.value??''}" placeholder="${f.placeholder||''}" ${f.required?'required':''} ${f.step?'step="'+f.step+'"':''}>`}</div>`).join('')}</div>`;$('modalBackdrop').classList.add('show');$('modalSave').onclick=async()=>{let form=$('modalBody'),data={};for(let el of form.querySelectorAll('input,select')){if(!el.reportValidity())return;data[el.name]=el.value}try{await saveFn(data);closeModal();await loadData();toast('Saved successfully.')}catch(e){toast(e.message||String(e))}}}
 function closeModal(){$('modalBackdrop').classList.remove('show')}
+function normalizeCustomerPhoneClient(value){
+  let digits=String(value||'').replace(/\\D/g,'');
+  if(digits.length===12&&digits.startsWith('91'))digits=digits.slice(2);
+  if(digits.length===11&&digits.startsWith('0'))digits=digits.slice(1);
+  return digits;
+}
+function uniqueCustomersForOrder(){
+  const byPhone=new Map();
+  (DATA.customers||[]).forEach(c=>{
+    const phone=normalizeCustomerPhoneClient(c.phone);
+    if(!phone)return;
+    const current=byPhone.get(phone);
+    const score=x=>[x.name,x.address,x.email,x.notes].filter(v=>String(v||'').trim()).length;
+    if(!current||score(c)>score(current))byPhone.set(phone,c);
+  });
+  return [...byPhone.values()].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+}
 function openOrderModal(){
   const available=(DATA.menuItems||[]).filter(x=>String(x.active).toLowerCase()!=='false');
   if(!available.length){toast('No active menu items found. Add dishes in Menu & prices first.');return}
   $('modalTitle').textContent='Add new order';
+  const knownCustomers=uniqueCustomersForOrder();
   $('modalBody').innerHTML=`<div class="form-grid order-customer-grid">
-    <div class="field"><label>Customer name</label><input id="orderCustomerName" required></div>
-    <div class="field"><label>Phone number</label><input id="orderCustomerPhone" required inputmode="tel"></div>
-    <div class="field full"><label>Customer address</label><textarea id="orderCustomerAddress" rows="2" placeholder="House / street, area, city, PIN code"></textarea></div>
+    <div class="field full"><label>Select existing customer</label><select id="orderExistingCustomer"><option value="">＋ New customer / choose existing customer</option>${knownCustomers.map(c=>`<option value="${esc(normalizeCustomerPhoneClient(c.phone))}">${esc(c.name||'Unnamed customer')} — ${esc(c.phone||'No phone')}</option>`).join('')}</select><small class="field-help">Choose a customer to fill in their saved details, or enter a phone number below.</small></div>
+    <div class="field"><label>Customer name</label><input id="orderCustomerName" required autocomplete="name"></div>
+    <div class="field"><label>Phone number</label><input id="orderCustomerPhone" required inputmode="tel" autocomplete="tel"></div>
+    <div class="field full"><label>Customer address</label><textarea id="orderCustomerAddress" rows="2" autocomplete="street-address" placeholder="House / street, area, city, PIN code"></textarea></div>
     <div class="field"><label>Order date</label><input id="orderDate" type="date" value="${today()}" required></div>
     <div class="field"><label>Delivery date</label><input id="deliveryDate" type="date" required></div>
     <div class="field"><label>Order status</label><select id="orderStatus">${['Pending','Confirmed','Preparing','Ready','Delivered','Cancelled'].map(s=>`<option>${s}</option>`).join('')}</select></div>
     <div class="field"><label>Advance received (₹)</label><input id="orderAmountPaid" type="number" min="0" step="0.01" value="0"></div>
     <div class="field full"><label>Design / special instructions</label><textarea id="orderNotes" rows="2"></textarea></div></div>
     <div class="order-items-block"><div class="order-items-heading"><div><h4>Order items</h4><p>Select dishes and quantities. Prices are fetched from Menu & prices.</p></div><button type="button" class="btn secondary small" id="addOrderItem">＋ Add dish</button></div><div id="orderItemRows"></div><div class="order-total-row"><span>Order total</span><strong id="orderTotal">₹0</strong></div></div>`;
+  function fillCustomer(customer){
+    if(!customer)return;
+    $('orderCustomerName').value=customer.name||'';
+    $('orderCustomerPhone').value=customer.phone||'';
+    $('orderCustomerAddress').value=customer.address||'';
+    const key=normalizeCustomerPhoneClient(customer.phone);
+    $('orderExistingCustomer').value=key;
+  }
+  $('orderExistingCustomer').addEventListener('change',e=>{
+    const key=e.target.value;
+    const customer=knownCustomers.find(c=>normalizeCustomerPhoneClient(c.phone)===key);
+    if(customer)fillCustomer(customer);
+    else{$('orderCustomerName').value='';$('orderCustomerPhone').value='';$('orderCustomerAddress').value='';}
+  });
+  $('orderCustomerPhone').addEventListener('input',e=>{
+    const key=normalizeCustomerPhoneClient(e.target.value);
+    if(key.length>=10){
+      const customer=knownCustomers.find(c=>normalizeCustomerPhoneClient(c.phone)===key);
+      if(customer)fillCustomer(customer);
+    }
+  });
   const rows=$('orderItemRows');
   function total(){const n=[...rows.querySelectorAll('.order-item-row')].reduce((s,r)=>s+Number(r.querySelector('.order-price').value||0)*Math.max(1,Number(r.querySelector('.order-qty').value||1)),0);$('orderTotal').textContent=money(n)}
   function addRow(){const row=document.createElement('div');row.className='order-item-row';row.innerHTML=`<div class="field dish-field"><label>Dish</label><select class="order-dish">${available.map(x=>`<option value="${esc(x.menuItemId)}">${esc(x.name)}${x.unitLabel?' · '+esc(x.unitLabel):''}</option>`).join('')}</select></div><div class="field qty-field"><label>Qty</label><input class="order-qty" type="number" min="1" step="1" value="1"></div><div class="field price-field"><label>Unit price</label><input class="order-price" type="number" readonly></div><div class="field line-total-field"><label>Line total</label><output class="order-line-total">₹0</output></div><button type="button" class="remove-order-item" aria-label="Remove dish">×</button>`;rows.appendChild(row);
@@ -129,4 +169,3 @@ function openRecipeModal(){let opts=DATA.ingredients.map(i=>i.name);if(!opts.len
 async function updateStatus(id,status){try{await callServer('updateOrderStatus',[id,status]);await loadData();if(status==='Delivered')toast('Order marked delivered. Outstanding balance has been moved to paid.');}catch(e){toast(e.message)}}
 async function deleteRecord(type,id){if(!confirm('Delete this record? This cannot be undone.'))return;try{await callServer('deleteRecord',[type,id]);await loadData();toast('Record deleted.')}catch(e){toast(e.message)}}
 window.addEventListener('load',()=>{ loadData(); });
-
