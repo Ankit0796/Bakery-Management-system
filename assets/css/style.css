@@ -43,3 +43,6 @@
     font-size: 12px;
     box-shadow: 0 5px 20px #0002;
 }
+
+.field-help{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.4}
+#orderExistingCustomer{width:100%}
