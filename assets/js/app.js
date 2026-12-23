@@ -90,9 +90,45 @@ function editExpense(id){
 function renderMenuItems(){const q=($('menuSearch')?.value||'').toLowerCase();const rows=(DATA.menuItems||[]).filter(x=>[x.name,x.category,x.unitLabel].join(' ').toLowerCase().includes(q));$('menuItemsTable').innerHTML=rows.map(x=>`<tr><td>${esc(x.category)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.unitLabel||'—')}</td><td><b>${money(x.price)}</b></td><td>${String(x.active).toLowerCase()==='false'?'<span class="pill red">Inactive</span>':'<span class="pill green">Active</span>'}</td><td><button class="btn secondary small" onclick="editMenuPrice('${esc(x.menuItemId)}')">Edit price</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No menu items found.</td></tr>'}
 function renderIngredients(){$('ingredientsTable').innerHTML=DATA.ingredients.map(i=>{let low=Number(i.quantity)<=Number(i.reorderLevel);return `<tr><td><b>${esc(i.name)}</b></td><td>${esc(i.category)}</td><td>${Number(i.quantity)} ${esc(i.unit)}</td><td>${Number(i.reorderLevel)} ${esc(i.unit)}</td><td>${money(i.unitCost)}</td><td>${money(Number(i.quantity)*Number(i.unitCost))}</td><td>${low?'<span class="pill red">Reorder</span>':'<span class="pill green">In stock</span>'}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Add ingredients to start tracking stock.</td></tr>'}
 function renderRecipes(){$('recipesTable').innerHTML=DATA.recipes.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.yieldQty)} units</td><td>${esc(r.ingredientsText||'—')}</td><td>${money(r.batchCost)}</td><td>${money(Number(r.batchCost)/Math.max(1,Number(r.yieldQty)))}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No recipes created yet.</td></tr>'}
-function renderCustomers(){$('customersTable').innerHTML=DATA.customers.filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(($('customerSearch')?.value||'').toLowerCase())).map(c=>{let os=DATA.orders.filter(o=>o.customerPhone===c.phone);return `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${os.length}</td><td>${money(sum(os,o=>o.totalAmount))}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty">No customers added yet.</td></tr>'}
+function renderCustomers(){
+  const q=($('customerSearch')?.value||'').toLowerCase();
+  const customers=uniqueCustomersForOrder().filter(c=>[c.name,c.phone,c.email].join(' ').toLowerCase().includes(q));
+  $('customersTable').innerHTML=customers.map(c=>{
+    const phone=normalizeCustomerPhoneClient(c.phone);
+    const orders=DATA.orders.filter(o=>normalizeCustomerPhoneClient(o.customerPhone)===phone);
+    return `<tr><td><button class="customer-history-link" type="button" onclick="openCustomerHistory('${esc(phone)}')">${esc(c.name||'Unnamed customer')}</button></td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${orders.length}</td><td>${money(sum(orders.filter(o=>o.status!=='Cancelled'),o=>o.totalAmount))}</td></tr>`;
+  }).join('')||'<tr><td colspan="5" class="empty">No customers added yet.</td></tr>';
+}
+function openCustomerHistory(phone){
+  const key=normalizeCustomerPhoneClient(phone);
+  const customer=uniqueCustomersForOrder().find(c=>normalizeCustomerPhoneClient(c.phone)===key);
+  if(!customer)return;
+  const orders=DATA.orders.filter(o=>normalizeCustomerPhoneClient(o.customerPhone)===key)
+    .slice().sort((a,b)=>String(b.orderDate||'').localeCompare(String(a.orderDate||'')));
+  const total=sum(orders.filter(o=>o.status!=='Cancelled'),o=>o.totalAmount);
+  const paid=sum(orders.filter(o=>o.status!=='Cancelled'),o=>o.amountPaid);
+  $('modalTitle').textContent='Customer order history';
+  $('modalBody').innerHTML=`
+    <div class="customer-history-summary">
+      <div><span>Customer</span><strong>${esc(customer.name||'Unnamed customer')}</strong></div>
+      <div><span>Phone</span><strong>${esc(customer.phone||'—')}</strong></div>
+      <div class="full"><span>Address</span><strong>${esc(customer.address||'No address saved')}</strong></div>
+      <div><span>Total orders</span><strong>${orders.length}</strong></div>
+      <div><span>Total order value</span><strong>${money(total)}</strong></div>
+      <div><span>Amount received</span><strong>${money(paid)}</strong></div>
+      <div><span>Outstanding balance</span><strong>${money(Math.max(0,total-paid))}</strong></div>
+    </div>
+    <div class="customer-history-orders">
+      <h4>All orders (${orders.length})</h4>
+      ${orders.length?`<div class="table-wrap"><table><thead><tr><th>Order ID</th><th>Order date</th><th>Delivery date</th><th>Items / details</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>${orders.map(o=>`<tr><td><b>${esc(o.orderId)}</b></td><td>${esc(o.orderDate||'—')}</td><td>${esc(o.deliveryDate||'—')}</td><td>${esc(o.cakeDescription||'—')}</td><td>${money(o.totalAmount)}</td><td>${money(o.amountPaid)}</td><td>${money(Math.max(0,Number(o.totalAmount||0)-Number(o.amountPaid||0)))}</td><td>${statusPill(o.status)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No orders found for this customer yet.</p>'}
+    </div>`;
+  $('modalSave').style.display='none';
+  const cancel=$('modalBackdrop').querySelector('.modal-actions .btn.secondary');
+  if(cancel)cancel.textContent='Close';
+  $('modalBackdrop').classList.add('show');
+}
 function renderReports(){let sales=sum(DATA.orders.filter(o=>o.status!=='Cancelled'),o=>o.totalAmount),cost=sum(DATA.expenses,x=>x.amount);$('rSales').textContent=money(sales);$('rExpenses').textContent=money(cost);$('rProfit').textContent=money(sales-cost);$('rOrders').textContent=DATA.orders.length;let y=new Date().getFullYear();$('reportTable').innerHTML=Array.from({length:12},(_,i)=>{let m=`${y}-${String(i+1).padStart(2,'0')}`,s=sum(DATA.orders.filter(o=>monthKey(o.orderDate)===m&&o.status!=='Cancelled'),o=>o.totalAmount),e=sum(DATA.expenses.filter(x=>monthKey(x.date)===m),x=>x.amount);return `<tr><td>${new Date(y,i,1).toLocaleString('en-IN',{month:'long'})}</td><td>${money(s)}</td><td>${money(e)}</td><td><b>${money(s-e)}</b></td></tr>`}).join('')}
-function openModal(title,fields,saveFn){$('modalTitle').textContent=title;$('modalBody').innerHTML=`<div class="form-grid">${fields.map(f=>`<div class="field ${f.full?'full':''}"><label>${f.label}</label>${f.type==='select'?`<select name="${f.name}" ${f.required?'required':''}>${f.options.map(x=>`<option ${String(x)===String(f.value)?'selected':''}>${x}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type||'text'}" value="${f.value??''}" placeholder="${f.placeholder||''}" ${f.required?'required':''} ${f.step?'step="'+f.step+'"':''}>`}</div>`).join('')}</div>`;$('modalBackdrop').classList.add('show');$('modalSave').onclick=async()=>{let form=$('modalBody'),data={};for(let el of form.querySelectorAll('input,select')){if(!el.reportValidity())return;data[el.name]=el.value}try{await saveFn(data);closeModal();await loadData();toast('Saved successfully.')}catch(e){toast(e.message||String(e))}}}
+function openModal(title,fields,saveFn){$('modalSave').style.display='';const cancel=$('modalBackdrop').querySelector('.modal-actions .btn.secondary');if(cancel)cancel.textContent='Cancel';$('modalTitle').textContent=title;$('modalBody').innerHTML=`<div class="form-grid">${fields.map(f=>`<div class="field ${f.full?'full':''}"><label>${f.label}</label>${f.type==='select'?`<select name="${f.name}" ${f.required?'required':''}>${f.options.map(x=>`<option ${String(x)===String(f.value)?'selected':''}>${x}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type||'text'}" value="${f.value??''}" placeholder="${f.placeholder||''}" ${f.required?'required':''} ${f.step?'step="'+f.step+'"':''}>`}</div>`).join('')}</div>`;$('modalBackdrop').classList.add('show');$('modalSave').onclick=async()=>{let form=$('modalBody'),data={};for(let el of form.querySelectorAll('input,select')){if(!el.reportValidity())return;data[el.name]=el.value}try{await saveFn(data);closeModal();await loadData();toast('Saved successfully.')}catch(e){toast(e.message||String(e))}}}
 function closeModal(){$('modalBackdrop').classList.remove('show')}
 function normalizeCustomerPhoneClient(value){
   let digits=String(value||'').replace(/\\D/g,'');
@@ -114,7 +150,7 @@ function uniqueCustomersForOrder(){
 function openOrderModal(){
   const available=(DATA.menuItems||[]).filter(x=>String(x.active).toLowerCase()!=='false');
   if(!available.length){toast('No active menu items found. Add dishes in Menu & prices first.');return}
-  $('modalTitle').textContent='Add new order';
+  $('modalSave').style.display='';const modalCancel=$('modalBackdrop').querySelector('.modal-actions .btn.secondary');if(modalCancel)modalCancel.textContent='Cancel';$('modalTitle').textContent='Add new order';
   const knownCustomers=uniqueCustomersForOrder();
   $('modalBody').innerHTML=`<div class="form-grid order-customer-grid">
     <div class="field full"><label>Select existing customer</label><select id="orderExistingCustomer"><option value="">＋ New customer / choose existing customer</option>${knownCustomers.map(c=>`<option value="${esc(normalizeCustomerPhoneClient(c.phone))}">${esc(c.name||'Unnamed customer')} — ${esc(c.phone||'No phone')}</option>`).join('')}</select><small class="field-help">Choose a customer to fill in their saved details, or enter a phone number below.</small></div>
