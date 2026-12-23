@@ -96,8 +96,19 @@ function renderCustomers(){
   $('customersTable').innerHTML=customers.map(c=>{
     const phone=normalizeCustomerPhoneClient(c.phone);
     const orders=DATA.orders.filter(o=>normalizeCustomerPhoneClient(o.customerPhone)===phone);
-    return `<tr><td><button class="customer-history-link" type="button" onclick="openCustomerHistory('${esc(phone)}')">${esc(c.name||'Unnamed customer')}</button></td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${orders.length}</td><td>${money(sum(orders.filter(o=>o.status!=='Cancelled'),o=>o.totalAmount))}</td></tr>`;
-  }).join('')||'<tr><td colspan="5" class="empty">No customers added yet.</td></tr>';
+    return `<tr><td><button class="customer-history-link" type="button" onclick="openCustomerHistory('${esc(phone)}')">${esc(c.name||'Unnamed customer')}</button></td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${orders.length}</td><td>${money(sum(orders.filter(o=>o.status!=='Cancelled'),o=>o.totalAmount))}</td><td><button class="btn secondary small" type="button" onclick="editCustomer('${esc(c.customerId||'')}')">Edit</button></td></tr>`;
+  }).join('')||'<tr><td colspan="6" class="empty">No customers added yet.</td></tr>';
+}
+function editCustomer(customerId){
+  const customer=(DATA.customers||[]).find(c=>String(c.customerId)===String(customerId));
+  if(!customer)return;
+  openModal('Edit customer',[
+    {name:'name',label:'Customer name',value:customer.name||'',required:true},
+    {name:'phone',label:'Phone number',value:customer.phone||'',required:true},
+    {name:'address',label:'Customer address',value:customer.address||'',full:true},
+    {name:'email',label:'Email address',value:customer.email||''},
+    {name:'notes',label:'Notes',value:customer.notes||'',full:true}
+  ],d=>callServer('updateCustomer',[customerId,d]));
 }
 function openCustomerHistory(phone){
   const key=normalizeCustomerPhoneClient(phone);
