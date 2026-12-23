@@ -46,3 +46,33 @@
 
 .field-help{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.4}
 #orderExistingCustomer{width:100%}
+
+/* Customer order history */
+.customer-history-link{
+  border:0;background:transparent;padding:0;color:var(--brand-dark);
+  font:inherit;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;
+  text-decoration-color:#c9a28d;text-underline-offset:3px;
+}
+.customer-history-summary{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+  margin-bottom:18px;
+}
+.customer-history-summary>div{
+  min-width:0;padding:11px 12px;border:1px solid var(--line);
+  border-radius:9px;background:#fff;
+}
+.customer-history-summary span{
+  display:block;color:var(--muted);font-size:10px;margin-bottom:4px;
+}
+.customer-history-summary strong{
+  display:block;font-size:13px;overflow-wrap:anywhere;
+}
+.customer-history-summary .full{grid-column:1/-1}
+.customer-history-orders h4{margin:8px 0 12px;font-size:14px}
+.customer-history-orders .table-wrap{max-height:48vh;overflow:auto}
+.customer-history-orders table{min-width:760px}
+@media(max-width:720px){
+  .customer-history-summary{grid-template-columns:1fr 1fr;gap:7px}
+  .customer-history-summary>div{padding:9px}
+  .customer-history-orders .table-wrap{max-height:52vh}
+}
