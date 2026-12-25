@@ -46,6 +46,12 @@
           <div class="panel"><div class="panel-head"><div><h3>Sales & expenses</h3><div class="panel-sub">Monthly comparison · current year</div></div><span class="pill">This year</span></div><div class="chart-wrap"><canvas id="salesChart"></canvas></div></div>
           <div class="panel"><div class="panel-head"><div><h3>Ingredient stock alerts</h3><div class="panel-sub">Items at or below reorder level</div></div><button class="btn secondary small" onclick="showPage('ingredients')">View stock</button></div><div id="stockAlerts" class="activity-list"><div class="empty">No stock data yet.</div></div></div>
         </div>
+        <div class="panel product-leaderboard-panel">
+          <div class="panel-head leaderboard-head"><div><h3>Product leaderboard</h3><div class="panel-sub">See which products sell the most and generate the highest revenue.</div></div><div class="leaderboard-filters"><label class="sr-only" for="leaderboardMetric">Rank by</label><select id="leaderboardMetric" onchange="renderProductLeaderboard()"><option value="quantity">Units sold</option><option value="revenue">Revenue</option></select><label class="sr-only" for="leaderboardPeriod">Period</label><select id="leaderboardPeriod" onchange="renderProductLeaderboard()"><option value="month">This month</option><option value="week">This week</option><option value="year">This year</option><option value="all">All time</option></select></div></div>
+          <div class="leaderboard-summary" id="leaderboardSummary"><div class="empty">Product sales rankings will appear here once orders are delivered.</div></div>
+          <div class="table-wrap"><table class="leaderboard-table"><thead><tr><th>Rank</th><th>Product</th><th>Units sold</th><th>Orders</th><th>Revenue</th><th>Average selling price</th></tr></thead><tbody id="productLeaderboard"></tbody></table></div>
+          <div class="leaderboard-footnote">Based on delivered orders only. Cancelled and undelivered orders are excluded. Product revenue uses the selling price saved with each order.</div>
+        </div>
         <div class="panel"><div class="panel-head"><div><h3>Recent cake orders</h3><button class="btn secondary small" onclick="showPage('orders')">View all orders</button></div></div><div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Delivery date</th><th>Amount</th><th>Action</th><th>Status</th></tr></thead><tbody id="recentOrders"></tbody></table></div></div>
       </section>
       <section id="orders" class="page hidden">
