@@ -71,14 +71,25 @@ function renderProductLeaderboard(){
   const metric=$('leaderboardMetric')?.value||'quantity',period=$('leaderboardPeriod')?.value||'month',start=getLeaderboardDateStart(period),end=new Date();end.setHours(23,59,59,999);
   const products=new Map();
   DATA.orders.filter(o=>String(o.status||'').toLowerCase()==='delivered').forEach(order=>{
-    const rawDate=String(order.deliveryDate||order.orderDate||'').slice(0,10);if(!rawDate)return;
+    // Use order date for sales-period filtering; delivery dates can be in the future or changed later.
+    const rawDate=String(order.orderDate||order.deliveryDate||'').slice(0,10);if(!rawDate)return;
     const orderDate=new Date(rawDate+'T12:00:00');if(Number.isNaN(orderDate.getTime())||(start&&orderDate<start)||orderDate>end)return;
-    let items=[];try{items=JSON.parse(order.itemsJson||'[]')}catch(_){items=[]}if(!Array.isArray(items))return;
+    let items=[];try{items=JSON.parse(order.itemsJson||'[]')}catch(_){items=[]}
+    // Older orders were saved with cakeDescription and totalAmount only. Include them too.
+    if(!Array.isArray(items)||!items.length){
+      const description=String(order.cakeDescription||'').trim();
+      if(description){
+        const match=description.match(/^\s*(\d+(?:\.\d+)?)\s*[×xX]\s*(.+)$/);
+        const qty=match?Number(match[1]):1;
+        const name=(match?match[2]:description).trim();
+        if(name&&qty>0)items=[{name,quantity:qty,lineTotal:Number(order.totalAmount||0)}];
+      }
+    }
     const seenInOrder=new Set();
     items.forEach(item=>{
-      const name=String(item.name||'').trim();const qty=Number(item.quantity||0);const unitPrice=Number(item.unitPrice||0);const lineRevenue=Number(item.lineTotal||unitPrice*qty);
+      const name=String(item.name||'').trim();const qty=Number(item.quantity||0);const unitPrice=Number(item.unitPrice||0);const lineRevenue=Number(item.lineTotal??(unitPrice*qty));
       if(!name||!Number.isFinite(qty)||qty<=0)return;
-      const key=name.toLowerCase();if(!products.has(key))products.set(key,{name,quantity:0,revenue:0,orders:0});
+      const key=name.toLowerCase().replace(/\s+/g,' ').trim();if(!products.has(key))products.set(key,{name,quantity:0,revenue:0,orders:0});
       const product=products.get(key);product.quantity+=qty;product.revenue+=Number.isFinite(lineRevenue)?lineRevenue:0;
       if(!seenInOrder.has(key)){product.orders+=1;seenInOrder.add(key)}
     });
