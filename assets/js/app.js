@@ -79,13 +79,44 @@ function renderProductLeaderboard(){
       }
     }
     const seenInOrder=new Set();
-    items.forEach(item=>{
-      const name=String(item.name||'').trim();const qty=Number(item.quantity||0);const unitPrice=Number(item.unitPrice||0);const lineRevenue=Number(item.lineTotal??(unitPrice*qty));
-      if(!name||!Number.isFinite(qty)||qty<=0)return;
-      const key=name.toLowerCase().replace(/\s+/g,' ').trim();if(!products.has(key))products.set(key,{name,quantity:0,revenue:0,orders:0});
-      const product=products.get(key);product.quantity+=qty;product.revenue+=Number.isFinite(lineRevenue)?lineRevenue:0;
-      if(!seenInOrder.has(key)){product.orders+=1;seenInOrder.add(key)}
+    items.forEach(item => {
+  const menuItemId = String(item.menuItemId || '').trim();
+  const qty = Number(item.quantity || 0);
+
+  if (!menuItemId || !Number.isFinite(qty) || qty <= 0) return;
+
+  // Find the product using its ID in either menu
+  const menuItem = [
+    ...(DATA.menuItems || []),
+    ...(DATA.wholesaleMenuItems || [])
+  ].find(m => String(m.menuItemId) === menuItemId);
+
+  const name = String(item.name || menuItem?.name || menuItemId).trim();
+
+  const unitPrice = Number(item.unitPrice || 0);
+  const lineRevenue = Number(
+    item.lineTotal ?? (unitPrice * qty)
+  );
+
+  if (!products.has(menuItemId)) {
+    products.set(menuItemId, {
+      menuItemId,
+      name,
+      quantity: 0,
+      revenue: 0,
+      orders: 0
     });
+  }
+
+  const product = products.get(menuItemId);
+  product.quantity += qty;
+  product.revenue += Number.isFinite(lineRevenue) ? lineRevenue : 0;
+
+  if (!seenInOrder.has(menuItemId)) {
+    product.orders += 1;
+    seenInOrder.add(menuItemId);
+  }
+});
   });
   const rows=[...products.values()].sort((a,b)=>metric==='revenue'?b.revenue-a.revenue:b.quantity-a.quantity);
   if(!rows.length){summary.innerHTML='<div class="leaderboard-empty"><strong>No delivered product sales in this period yet.</strong><span>Once an order is marked Delivered, its products will appear here automatically.</span></div>';body.innerHTML='<tr><td colspan="6" class="empty">No product sales data available.</td></tr>';return}
@@ -246,7 +277,25 @@ function openOrderModal(){
     const dish=row.querySelector('.order-dish'),qty=row.querySelector('.order-qty');function recalc(){const item=available.find(x=>x.menuItemId===dish.value),price=Number(item?.price??0),q=Math.max(1,Number(qty.value||1));row.querySelector('.order-price').value=price.toFixed(2);row.querySelector('.order-line-total').textContent=money(price*q);total()}dish.addEventListener('change',recalc);qty.addEventListener('input',recalc);row.querySelector('.remove-order-item').addEventListener('click',()=>{row.remove();if(!rows.children.length)addRow();total()});recalc()}
   function setOrderMode(mode){orderType=mode;available=(mode==='wholesale'?DATA.wholesaleMenuItems:DATA.menuItems).filter(x=>String(x.active).toLowerCase()!=='false');if(!available.length){toast('No active '+(mode==='wholesale'?'wholesale':'regular')+' menu items found. Add items in the corresponding menu section.');return} $('regularOrderMode').className=mode==='normal'?'btn':'btn secondary';$('wholesaleOrderMode').className=mode==='wholesale'?'btn':'btn secondary';$('orderMenuHint').textContent=mode==='wholesale'?'Selecting from the separate Wholesale Menu.':'Selecting from the Regular Menu.';rows.innerHTML='';addRow()} $('regularOrderMode').addEventListener('click',()=>setOrderMode('normal'));$('wholesaleOrderMode').addEventListener('click',()=>setOrderMode('wholesale'));$('addOrderItem').addEventListener('click',addRow);addRow();$('modalBackdrop').classList.add('show');
   $('modalSave').onclick=async()=>{const customerName=$('orderCustomerName').value.trim(),customerPhone=$('orderCustomerPhone').value.trim(),orderDate=$('orderDate').value,deliveryDate=$('deliveryDate').value;if(!customerName||!customerPhone||!orderDate||!deliveryDate){toast('Complete customer name, phone and both dates.');return}
-    const items=[...rows.querySelectorAll('.order-item-row')].map(r=>({menuItemId:r.querySelector('.order-dish').value,quantity:Number(r.querySelector('.order-qty').value)}));if(!items.length||items.some(x=>!x.menuItemId||!Number.isInteger(x.quantity)||x.quantity<1)){toast('Select at least one dish and enter a whole-number quantity.');return}
+    const items = [...rows].map(r => {
+  const menuItemId = r.querySelector('.order-dish').value;
+
+  const menuItem = available.find(
+    v => String(v.menuItemId) === String(menuItemId)
+  );
+
+  const quantity = Number(r.querySelector('.order-qty').value);
+  const unitPrice = Number(menuItem?.price || 0);
+
+  return {
+    menuItemId,
+    name: menuItem?.name || '',
+    quantity,
+    unitPrice,
+    lineTotal: unitPrice * quantity,
+    orderType
+  };
+});;if(!items.length||items.some(x=>!x.menuItemId||!Number.isInteger(x.quantity)||x.quantity<1)){toast('Select at least one dish and enter a whole-number quantity.');return}
     const totalAmount=items.reduce((s,x)=>{const v=available.find(v=>v.menuItemId===x.menuItemId);return s+Number(v?.price||0)*x.quantity},0),amountPaid=Number($('orderAmountPaid').value||0);if(amountPaid>totalAmount){toast('Advance payment cannot exceed the order total.');return}
     const cakeDescription=items.map(x=>`${x.quantity} × ${available.find(v=>v.menuItemId===x.menuItemId).name}`).join(', '),data={customerName,customerPhone,orderType,customerAddress:$('orderCustomerAddress').value.trim(),orderDate,deliveryDate,status:$('orderStatus').value,amountPaid,notes:$('orderNotes').value.trim(),cakeDescription,totalAmount,itemsJson:JSON.stringify(items)};
     try{await callServer('addOrder',[data]);closeModal();await loadData();toast('Order saved successfully.')}catch(e){toast(e.message||String(e))}}
