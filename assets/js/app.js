@@ -61,6 +61,7 @@ function getLeaderboardDateStart(period){
 }
 function renderProductLeaderboard(){
   const body=$('productLeaderboard'),summary=$('leaderboardSummary');if(!body||!summary)return;
+summary.style.display='none';
   const metric=$('leaderboardMetric')?.value||'quantity',period=$('leaderboardPeriod')?.value||'month',start=getLeaderboardDateStart(period),end=new Date();end.setHours(23,59,59,999);
   const products=new Map();
   DATA.orders.filter(o=>String(o.status||'').toLowerCase()==='delivered').forEach(order=>{
