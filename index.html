@@ -24,6 +24,7 @@
       <button data-page="orders"><span class="ico">▤</span><span class="nav-text">Cake orders</span></button>
       <button data-page="expenses"><span class="ico">↗</span><span class="nav-text">Expenses</span></button>
       <button data-page="menu"><span class="ico">☷</span><span class="nav-text">Menu & prices</span></button>
+      <button data-page="wholesale-menu"><span class="ico">▣</span><span class="nav-text">Wholesale menu</span></button>
       <button data-page="ingredients"><span class="ico">◈</span><span class="nav-text">Ingredients</span></button>
       <button data-page="recipes"><span class="ico">♧</span><span class="nav-text">Recipes & costing</span></button>
       <button data-page="customers"><span class="ico">♙</span><span class="nav-text">Customers</span></button>
@@ -59,8 +60,13 @@
       <section id="menu" class="page hidden">
         <div class="page-head"><div><h2>Menu & prices</h2><p>Manage dishes, wholesale prices and hampers.</p></div><div class="menu-actions"><button class="btn secondary" onclick="openHamperModal()">＋ Create hamper</button><button class="btn" onclick="openMenuItemModal()">＋ Add menu item</button></div></div>
         <div class="panel"><div class="panel-head"><h3>Regular menu</h3><div class="menu-actions"><input class="search" id="menuSearch" placeholder="Search regular menu…" oninput="renderMenuItems()"><button class="btn secondary small" onclick="openHamperModal('normal')">＋ Create regular hamper</button><button class="btn small" onclick="openMenuItemModal('normal')">＋ Add regular item</button></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Dish</th><th>Serving / pack</th><th>Regular price</th><th>Status</th><th>Action</th></tr></thead><tbody id="menuItemsTable"></tbody></table></div></div>
-        <div class="panel" style="margin-top:18px"><div class="panel-head"><h3>Wholesale menu</h3><div class="menu-actions"><input class="search" id="wholesaleMenuSearch" placeholder="Search wholesale menu…" oninput="renderWholesaleMenuItems()"><button class="btn secondary small" onclick="openHamperModal('wholesale')">＋ Create wholesale hamper</button><button class="btn small" onclick="openMenuItemModal('wholesale')">＋ Add wholesale item</button></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Dish</th><th>Serving / pack</th><th>Wholesale price</th><th>Status</th><th>Action</th></tr></thead><tbody id="wholesaleMenuItemsTable"></tbody></table></div></div>
+
         <div class="notice">Regular and wholesale products are stored separately. Changes apply to new orders; existing order prices remain unchanged.</div>
+      </section>
+      <section id="wholesale-menu" class="page hidden">
+        <div class="page-head"><div><h2>Wholesale menu</h2><p>Manage wholesale-only products, prices and hampers separately from the regular menu.</p></div><div class="menu-actions"><button class="btn secondary" onclick="openHamperModal('wholesale')">＋ Create wholesale hamper</button><button class="btn" onclick="openMenuItemModal('wholesale')">＋ Add wholesale item</button></div></div>
+        <div class="panel" style="margin-top:18px"><div class="panel-head"><h3>Wholesale menu</h3><div class="menu-actions"><input class="search" id="wholesaleMenuSearch" placeholder="Search wholesale menu…" oninput="renderWholesaleMenuItems()"><button class="btn secondary small" onclick="openHamperModal('wholesale')">＋ Create wholesale hamper</button><button class="btn small" onclick="openMenuItemModal('wholesale')">＋ Add wholesale item</button></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Dish</th><th>Serving / pack</th><th>Wholesale price</th><th>Status</th><th>Action</th></tr></thead><tbody id="wholesaleMenuItemsTable"></tbody></table></div></div>
+        <div class="notice">This section uses the separate WholesaleMenuItems sheet. Wholesale products and hampers are not mixed with the regular menu.</div>
       </section>
       <section id="ingredients" class="page hidden">
         <div class="page-head"><div><h2>Ingredient inventory</h2><p>Monitor raw materials and record stock purchases or usage.</p></div><button class="btn" onclick="openIngredientModal()">＋ Add ingredient</button></div>
