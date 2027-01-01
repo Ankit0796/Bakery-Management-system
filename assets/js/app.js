@@ -129,11 +129,260 @@ function drawChart(){let labels=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug'
 
 function refreshAll(){renderDashboard();renderOrders();renderExpenses();renderMenuItems();renderWholesaleMenuItems();renderIngredients();renderRecipes();renderCustomers();renderReports()}
 function monthKey(d){return String(d||'').slice(0,7)}
+function localDateKey(date){
+  const y=date.getFullYear();
+  const m=String(date.getMonth()+1).padStart(2,'0');
+  const d=String(date.getDate()).padStart(2,'0');
+  return `${y}-${m}-${d}`;
+}
+
+function updateDateFilterVisibility(prefix){
+  const mode=$(prefix+'DateMode').value;
+  const month=$(prefix+'Month');
+  const year=$(prefix+'Year');
+  const start=$(prefix+'Start');
+  const end=$(prefix+'End');
+
+  month.style.display=mode==='month'?'':'none';
+  year.style.display=mode==='year'?'':'none';
+  start.style.display=mode==='custom'?'':'none';
+  end.style.display=mode==='custom'?'':'none';
+
+  const now=new Date();
+
+  if(!month.value) month.value=monthKey(today());
+  if(!year.value) year.value=now.getFullYear();
+  if(!start.value) start.value=localDateKey(new Date(now.getFullYear(),now.getMonth(),1));
+  if(!end.value) end.value=today();
+}
+
+function getDateRange(prefix){
+  const mode=$(prefix+'DateMode').value;
+  let start,end;
+
+  if(mode==='month'){
+    const month=$(prefix+'Month').value;
+    if(!month) return null;
+
+    start=month+'-01';
+    const [y,m]=month.split('-').map(Number);
+    end=localDateKey(new Date(y,m,0));
+
+  }else if(mode==='year'){
+    const year=Number($(prefix+'Year').value);
+    if(!Number.isInteger(year)||year<2000||year>2100) return null;
+
+    start=`${year}-01-01`;
+    end=`${year}-12-31`;
+
+  }else{
+    start=$(prefix+'Start').value;
+    end=$(prefix+'End').value;
+
+    if(!start||!end||start>end) return null;
+  }
+
+  return {start,end,mode};
+}
+
+function isWithinDateRange(date,range){
+  const value=String(date||'').slice(0,10);
+  return value>=range.start&&value<=range.end;
+}
+
+function applyDateFilter(prefix){
+  const range=getDateRange(prefix);
+
+  if(!range){
+    toast('Please select a valid date range.');
+    return;
+  }
+
+  if(prefix==='dashboard'){
+    renderDashboard();
+  }else{
+    renderReports();
+  }
+}
 function sum(a,fn){return a.reduce((s,x)=>s+Number(fn(x)||0),0)}
 function statusPill(s){let c=['Delivered','Paid','Completed'].includes(s)?'green':['Pending','Preparing','Confirmed'].includes(s)?'amber':['Cancelled','Overdue'].includes(s)?'red':'';return `<span class="pill ${c}">${esc(s||'Pending')}</span>`}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderDashboard(){let m=monthKey(today()),orders=DATA.orders,expenses=DATA.expenses;let sales=sum(orders.filter(o=>monthKey(o.orderDate)===m&&o.status!=='Cancelled'),o=>o.totalAmount),cost=sum(expenses.filter(x=>monthKey(x.date)===m),x=>x.amount),open=orders.filter(o=>!['Delivered','Cancelled'].includes(o.status)).length;$('mSales').textContent=money(sales);$('mExpenses').textContent=money(cost);$('mProfit').textContent=money(sales-cost);$('mOrders').textContent=open;$('todayLabel').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});let low=DATA.ingredients.filter(i=>Number(i.quantity)<=Number(i.reorderLevel));$('stockAlerts').innerHTML=low.length?low.slice(0,5).map(i=>`<div class="activity"><div class="activity-left"><div class="dot">◈</div><div><strong>${esc(i.name)}</strong><small>${Number(i.quantity)} ${esc(i.unit)} remaining</small></div></div><span class="pill red">Low stock</span></div>`).join(''):'<div class="empty">All ingredients are above reorder levels.</div>';$('recentOrders').innerHTML=orders.slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,5).map(o=>`<tr><td><b>${esc(o.orderId)}</b></td><td>${esc(o.customerName)}</td><td>${esc(o.deliveryDate)}</td><td>${money(o.totalAmount)}</td><td>${statusPill(o.status)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No orders recorded yet.</td></tr>';drawChart();renderProductLeaderboard();}
-function drawChart(){let labels=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];let y=new Date().getFullYear();let s=labels.map((_,i)=>sum(DATA.orders.filter(o=>String(o.orderDate||'').startsWith(`${y}-${String(i+1).padStart(2,'0')}`)&&o.status!=='Cancelled'),o=>o.totalAmount));let e=labels.map((_,i)=>sum(DATA.expenses.filter(x=>String(x.date||'').startsWith(`${y}-${String(i+1).padStart(2,'0')}`)),x=>x.amount));if(chart)chart.destroy();let ctx=$('salesChart');chart=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Sales',data:s,borderColor:'#b66b45',backgroundColor:'#b66b4520',fill:true,tension:.35},{label:'Expenses',data:e,borderColor:'#6c91a2',backgroundColor:'#6c91a220',fill:true,tension:.35}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,font:{size:10}}}},scales:{y:{beginAtZero:true,ticks:{callback:v=>'₹'+v.toLocaleString('en-IN'),font:{size:10}},grid:{color:'#f0f0ed'}},x:{grid:{display:false},ticks:{font:{size:10}}}}}})}
+function renderDashboard(){
+  const range=getDateRange('dashboard');
+  if(!range) return;
+
+  const orders=DATA.orders;
+  const expenses=DATA.expenses;
+
+  const filteredOrders=orders.filter(o=>
+    isWithinDateRange(o.orderDate,range)&&o.status!=='Cancelled'
+  );
+
+  const filteredExpenses=expenses.filter(x=>
+    isWithinDateRange(x.date,range)
+  );
+
+  const sales=sum(filteredOrders,o=>o.totalAmount);
+  const cost=sum(filteredExpenses,x=>x.amount);
+
+  const open=orders.filter(o=>
+    !['Delivered','Cancelled'].includes(o.status)
+  ).length;
+
+  $('mSales').textContent=money(sales);
+  $('mExpenses').textContent=money(cost);
+  $('mProfit').textContent=money(sales-cost);
+  $('mOrders').textContent=open;
+
+  $('todayLabel').textContent=new Date().toLocaleDateString(
+    'en-IN',
+    {weekday:'long',day:'numeric',month:'long',year:'numeric'}
+  );
+
+  const low=DATA.ingredients.filter(
+    i=>Number(i.quantity)<=Number(i.reorderLevel)
+  );
+
+  $('stockAlerts').innerHTML=low.length
+    ?low.slice(0,5).map(i=>
+      `<div class="activity">
+        <div class="activity-left">
+          <div class="dot">◈</div>
+          <div>
+            <strong>${esc(i.name)}</strong>
+            <small>${Number(i.quantity)} ${esc(i.unit)} remaining</small>
+          </div>
+        </div>
+        <span class="pill red">Low stock</span>
+      </div>`
+    ).join('')
+    :'<div class="empty">All ingredients are above reorder levels.</div>';
+
+  $('recentOrders').innerHTML=orders.slice()
+    .sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''))
+    .slice(0,5)
+    .map(o=>`<tr>
+      <td><b>${esc(o.orderId)}</b></td>
+      <td>${esc(o.customerName)}</td>
+      <td>${esc(o.deliveryDate)}</td>
+      <td>${money(o.totalAmount)}</td>
+      <td>${statusPill(o.status)}</td>
+    </tr>`)
+    .join('')
+    ||'<tr><td colspan="5" class="empty">No orders recorded yet.</td></tr>';
+
+  drawChart(range);
+  renderProductLeaderboard();
+}
+function drawChart(range){
+  if(!range) return;
+
+  const start=new Date(range.start+'T00:00:00');
+  const end=new Date(range.end+'T00:00:00');
+
+  const days=Math.round((end-start)/86400000)+1;
+  const daily=range.mode==='month'||days<=31;
+
+  const buckets=[];
+
+  if(daily){
+    const current=new Date(start);
+
+    while(current<=end){
+      const key=localDateKey(current);
+      buckets.push({
+        key,
+        label:current.toLocaleDateString('en-IN',{
+          day:'numeric',
+          month:'short'
+        })
+      });
+      current.setDate(current.getDate()+1);
+    }
+  }else{
+    const current=new Date(start.getFullYear(),start.getMonth(),1);
+
+    while(current<=end){
+      buckets.push({
+        key:monthKey(localDateKey(current)),
+        label:current.toLocaleDateString('en-IN',{month:'short',year:'numeric'})
+      });
+      current.setMonth(current.getMonth()+1);
+    }
+  }
+
+  const getBucket=date=>daily
+    ?String(date||'').slice(0,10)
+    :monthKey(date);
+
+  const sales=buckets.map(b=>sum(
+    DATA.orders.filter(o=>
+      o.status!=='Cancelled'&&
+      isWithinDateRange(o.orderDate,range)&&
+      getBucket(o.orderDate)===b.key
+    ),
+    o=>o.totalAmount
+  ));
+
+  const expenses=buckets.map(b=>sum(
+    DATA.expenses.filter(x=>
+      isWithinDateRange(x.date,range)&&
+      getBucket(x.date)===b.key
+    ),
+    x=>x.amount
+  ));
+
+  if(chart) chart.destroy();
+
+  chart=new Chart($('salesChart'),{
+    type:'line',
+    data:{
+      labels:buckets.map(b=>b.label),
+      datasets:[
+        {
+          label:'Sales',
+          data:sales,
+          borderColor:'#b66b45',
+          backgroundColor:'#b66b4520',
+          fill:true,
+          tension:.35
+        },
+        {
+          label:'Expenses',
+          data:expenses,
+          borderColor:'#6c91a2',
+          backgroundColor:'#6c91a220',
+          fill:true,
+          tension:.35
+        }
+      ]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{
+        legend:{
+          position:'bottom',
+          labels:{usePointStyle:true,boxWidth:7,font:{size:10}}
+        }
+      },
+      scales:{
+        y:{
+          beginAtZero:true,
+          ticks:{
+            callback:v=>'₹'+v.toLocaleString('en-IN'),
+            font:{size:10}
+          },
+          grid:{color:'#f0f0ed'}
+        },
+        x:{
+          grid:{display:false},
+          ticks:{font:{size:10}}
+        }
+      }
+    }
+  });
+}
 function renderOrders(){let q=($('orderSearch')?.value||'').toLowerCase();$('ordersTable').innerHTML=DATA.orders.filter(o=>[o.orderId,o.customerName,o.cakeDescription].join(' ').toLowerCase().includes(q)).map(o=>`<tr><td><b>${esc(o.orderId)}</b></td><td>${esc(o.customerName)}</td><td>${esc(o.cakeDescription)}</td><td>${esc(o.deliveryDate)}</td><td>${money(o.totalAmount)}</td><td>${money(o.amountPaid)}</td><td>${money(Number(o.totalAmount)-Number(o.amountPaid))}</td><td><select onchange="updateStatus('${esc(o.orderId)}',this.value)">${['Pending','Confirmed','Preparing','Ready','Delivered','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></td><td><button class="btn secondary small" onclick="editOrder('${esc(o.orderId)}')">Edit</button> <button class="btn secondary small" onclick="deleteRecord('orders','${esc(o.orderId)}')">Delete</button></td></tr>`).join('')||'<tr><td colspan="9" class="empty">No matching orders.</td></tr>'}
 function renderExpenses(){let q=($('expenseSearch')?.value||'').toLowerCase();$('expensesTable').innerHTML=DATA.expenses.filter(x=>[x.category,x.description,x.date].join(' ').toLowerCase().includes(q)).slice().reverse().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.category)}</td><td>${esc(x.description)}</td><td>${esc(x.paymentMethod)}</td><td><b>${money(x.amount)}</b></td><td><button class="btn secondary small" onclick="editExpense('${esc(x.expenseId)}')">Edit</button> <button class="btn secondary small" onclick="deleteRecord('expenses','${esc(x.expenseId)}')">Delete</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No expenses recorded.</td></tr>'}
 
@@ -214,7 +463,63 @@ function openCustomerHistory(phone){
   if(cancel)cancel.textContent='Close';
   $('modalBackdrop').classList.add('show');
 }
-function renderReports(){let sales=sum(DATA.orders.filter(o=>o.status!=='Cancelled'),o=>o.totalAmount),cost=sum(DATA.expenses,x=>x.amount);$('rSales').textContent=money(sales);$('rExpenses').textContent=money(cost);$('rProfit').textContent=money(sales-cost);$('rOrders').textContent=DATA.orders.length;let y=new Date().getFullYear();$('reportTable').innerHTML=Array.from({length:12},(_,i)=>{let m=`${y}-${String(i+1).padStart(2,'0')}`,s=sum(DATA.orders.filter(o=>monthKey(o.orderDate)===m&&o.status!=='Cancelled'),o=>o.totalAmount),e=sum(DATA.expenses.filter(x=>monthKey(x.date)===m),x=>x.amount);return `<tr><td>${new Date(y,i,1).toLocaleString('en-IN',{month:'long'})}</td><td>${money(s)}</td><td>${money(e)}</td><td><b>${money(s-e)}</b></td></tr>`}).join('')}
+function renderReports(){
+  const range=getDateRange('report');
+  if(!range) return;
+
+  const orders=DATA.orders.filter(o=>
+    isWithinDateRange(o.orderDate,range)
+  );
+
+  const expenses=DATA.expenses.filter(x=>
+    isWithinDateRange(x.date,range)
+  );
+
+  const validOrders=orders.filter(o=>o.status!=='Cancelled');
+
+  const sales=sum(validOrders,o=>o.totalAmount);
+  const cost=sum(expenses,x=>x.amount);
+
+  $('rSales').textContent=money(sales);
+  $('rExpenses').textContent=money(cost);
+  $('rProfit').textContent=money(sales-cost);
+  $('rOrders').textContent=orders.length;
+
+  const start=new Date(range.start+'T00:00:00');
+  const end=new Date(range.end+'T00:00:00');
+  const months=[];
+
+  const current=new Date(start.getFullYear(),start.getMonth(),1);
+
+  while(current<=end){
+    const key=monthKey(localDateKey(current));
+
+    const monthOrders=validOrders.filter(o=>
+      isWithinDateRange(o.orderDate,range)&&
+      monthKey(o.orderDate)===key
+    );
+
+    const monthExpenses=expenses.filter(x=>
+      monthKey(x.date)===key
+    );
+
+    const s=sum(monthOrders,o=>o.totalAmount);
+    const e=sum(monthExpenses,x=>x.amount);
+
+    months.push(`
+      <tr>
+        <td>${current.toLocaleString('en-IN',{month:'long',year:'numeric'})}</td>
+        <td>${money(s)}</td>
+        <td>${money(e)}</td>
+        <td><b>${money(s-e)}</b></td>
+      </tr>
+    `);
+
+    current.setMonth(current.getMonth()+1);
+  }
+
+  $('reportTable').innerHTML=months.join('');
+}
 function openModal(title,fields,saveFn){$('modalSave').style.display='';const cancel=$('modalBackdrop').querySelector('.modal-actions .btn.secondary');if(cancel)cancel.textContent='Cancel';$('modalTitle').textContent=title;$('modalBody').innerHTML=`<div class="form-grid">${fields.map(f=>`<div class="field ${f.full?'full':''}"><label>${f.label}</label>${f.type==='select'?`<select name="${f.name}" ${f.required?'required':''}>${f.options.map(x=>`<option ${String(x)===String(f.value)?'selected':''}>${x}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type||'text'}" value="${f.value??''}" placeholder="${f.placeholder||''}" ${f.required?'required':''} ${f.step?'step="'+f.step+'"':''}>`}</div>`).join('')}</div>`;$('modalBackdrop').classList.add('show');$('modalSave').onclick=async()=>{let form=$('modalBody'),data={};for(let el of form.querySelectorAll('input,select')){if(!el.reportValidity())return;data[el.name]=el.value}try{await saveFn(data);closeModal();await loadData();toast('Saved successfully.')}catch(e){toast(e.message||String(e))}}}
 function closeModal(){$('modalBackdrop').classList.remove('show')}
 function normalizeCustomerPhoneClient(value){
@@ -312,4 +617,19 @@ function openCustomerModal(){openModal('Add customer',[{name:'name',label:'Custo
 function openRecipeModal(){let opts=DATA.ingredients.map(i=>i.name);if(!opts.length){toast('Add ingredients before creating recipes.');return}openModal('Add recipe',[{name:'name',label:'Recipe name',required:true},{name:'yieldQty',label:'Number of cakes / units per batch',type:'number',value:1,required:true},{name:'ingredientsText',label:'Ingredients and quantities (e.g. Flour 500g, sugar 200g)',full:true,required:true}],d=>callServer('addRecipe',[d]))}
 async function updateStatus(id,status){try{await callServer('updateOrderStatus',[id,status]);await loadData();if(status==='Delivered')toast('Order marked delivered. Outstanding balance has been moved to paid.');}catch(e){toast(e.message)}}
 async function deleteRecord(type,id){if(!confirm('Delete this record? This cannot be undone.'))return;try{await callServer('deleteRecord',[type,id]);await loadData();toast('Record deleted.')}catch(e){toast(e.message)}}
-window.addEventListener('load',()=>{ loadData(); });
+window.addEventListener('load',()=>{
+  ['dashboard','report'].forEach(prefix=>{
+    const now=new Date();
+
+    $(prefix+'Month').value=monthKey(today());
+    $(prefix+'Year').value=now.getFullYear();
+    $(prefix+'Start').value=localDateKey(
+      new Date(now.getFullYear(),now.getMonth(),1)
+    );
+    $(prefix+'End').value=today();
+
+    updateDateFilterVisibility(prefix);
+  });
+
+  loadData();
+});
