@@ -44,26 +44,57 @@
           <div class="metric"><div class="metric-head"><span>Open orders</span><span class="metric-icon">▤</span></div><div class="metric-value" id="mOrders">0</div><div class="metric-note">Pending, confirmed or preparing</div></div>
         </div>
         <div class="dashboard-grid">
-          <div class="panel"><div class="panel-head">
-  <div>
-    <h3>Sales & expenses</h3>
-    <div class="panel-sub">View performance for your selected period.</div>
+
+  <!-- Sales and expenses chart -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Sales & expenses</h3>
+        <div class="panel-sub">View performance for your selected period.</div>
+      </div>
+
+      <div class="date-filter" id="dashboardDateFilter">
+        <select id="dashboardDateMode" onchange="updateDateFilterVisibility('dashboard')">
+          <option value="month">Month</option>
+          <option value="year">Year</option>
+          <option value="custom">Custom date</option>
+        </select>
+
+        <input type="month" id="dashboardMonth">
+        <input type="number" id="dashboardYear" min="2000" max="2100">
+        <input type="date" id="dashboardStart">
+        <input type="date" id="dashboardEnd">
+
+        <button class="btn secondary small" onclick="applyDateFilter('dashboard')">
+          Apply
+        </button>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="salesChart"></canvas>
+    </div>
   </div>
-  <div class="date-filter" id="dashboardDateFilter">
-    <select id="dashboardDateMode" onchange="updateDateFilterVisibility('dashboard')">
-      <option value="month">Month</option>
-      <option value="year">Year</option>
-      <option value="custom">Custom date</option>
-    </select>
-    <input type="month" id="dashboardMonth">
-    <input type="number" id="dashboardYear" min="2000" max="2100">
-    <input type="date" id="dashboardStart">
-    <input type="date" id="dashboardEnd">
-    <button class="btn secondary small" onclick="applyDateFilter('dashboard')">Apply</button>
+
+  <!-- Ingredient stock alerts -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Ingredient stock alerts</h3>
+        <div class="panel-sub">Items at or below reorder level</div>
+      </div>
+
+      <button class="btn secondary small" onclick="showPage('ingredients')">
+        View stock
+      </button>
+    </div>
+
+    <div id="stockAlerts" class="activity-list">
+      <div class="empty">No stock data yet.</div>
+    </div>
   </div>
+
 </div>
-          <div class="panel"><div class="panel-head"><div><h3>Ingredient stock alerts</h3><div class="panel-sub">Items at or below reorder level</div></div><button class="btn secondary small" onclick="showPage('ingredients')">View stock</button></div><div id="stockAlerts" class="activity-list"><div class="empty">No stock data yet.</div></div></div>
-        </div>
         <div class="panel product-leaderboard-panel">
           <div class="panel-head leaderboard-head"><div><h3>Product leaderboard</h3><div class="panel-sub">See which products sell the most and generate the highest revenue.</div></div><div class="leaderboard-filters"><label class="sr-only" for="leaderboardMetric">Rank by</label><select id="leaderboardMetric" onchange="renderProductLeaderboard()"><option value="quantity">Units sold</option><option value="revenue">Revenue</option></select><label class="sr-only" for="leaderboardPeriod">Period</label><select id="leaderboardPeriod" onchange="renderProductLeaderboard()"><option value="month">This month</option><option value="week">This week</option><option value="year">This year</option><option value="all">All time</option></select></div></div>
           <div class="leaderboard-summary" id="leaderboardSummary"><div class="empty">Product sales rankings will appear here once orders are delivered.</div></div>
@@ -105,27 +136,90 @@
         <div class="panel"><div class="panel-head"><h3>Customer directory</h3><input class="search" id="customerSearch" placeholder="Search customers…" oninput="renderCustomers()"></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Email</th><th>Orders</th><th>Total sales</th></tr></thead><tbody id="customersTable"></tbody></table></div></div>
       </section>
       <section id="reports" class="page hidden">
-        <div class="page-head"><div><h2>Business reports</h2><p>Review revenue, recorded expenses and estimated profit.</p></div><button class="btn secondary" onclick="window.print()">Print report</button></div>
-        <div class="metrics"><div class="metric"><div class="metric-head">All-time sales</div><div class="metric-value" id="rSales">₹0</div></div><div class="metric"><div class="metric-head">All-time expenses</div><div class="metric-value" id="rExpenses">₹0</div></div><div class="metric"><div class="metric-head">Estimated profit</div><div class="metric-value" id="rProfit">₹0</div></div><div class="metric"><div class="metric-head">Orders recorded</div><div class="metric-value" id="rOrders">0</div></div></div>
-        <div class="panel-head">
-  <div>
-    <h3>Business summary</h3>
-    <div class="panel-sub">Sales, expenses and profit for the selected period.</div>
+
+  <div class="page-head">
+    <div>
+      <h2>Business reports</h2>
+      <p>Review revenue, recorded expenses and estimated profit.</p>
+    </div>
+    <button class="btn secondary" onclick="window.print()">Print report</button>
   </div>
-  <div class="date-filter" id="reportDateFilter">
-    <select id="reportDateMode" onchange="updateDateFilterVisibility('report')">
-      <option value="month">Month</option>
-      <option value="year">Year</option>
-      <option value="custom">Custom date</option>
-    </select>
-    <input type="month" id="reportMonth">
-    <input type="number" id="reportYear" min="2000" max="2100">
-    <input type="date" id="reportStart">
-    <input type="date" id="reportEnd">
-    <button class="btn secondary small" onclick="applyDateFilter('report')">Apply</button>
+
+  <!-- Report date filter -->
+  <div class="panel report-filter-panel">
+    <div class="panel-head">
+      <div>
+        <h3>Report period</h3>
+        <div class="panel-sub">Choose the period you want to analyse.</div>
+      </div>
+
+      <div class="date-filter" id="reportDateFilter">
+        <select id="reportDateMode" onchange="updateDateFilterVisibility('report')">
+          <option value="month">Month</option>
+          <option value="year">Year</option>
+          <option value="custom">Custom date</option>
+        </select>
+
+        <input type="month" id="reportMonth">
+        <input type="number" id="reportYear" min="2000" max="2100">
+        <input type="date" id="reportStart">
+        <input type="date" id="reportEnd">
+
+        <button class="btn secondary small" onclick="applyDateFilter('report')">
+          Apply
+        </button>
+      </div>
+    </div>
   </div>
-</div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Sales</th><th>Expenses</th><th>Estimated profit</th></tr><th>Action</th></thead><tbody id="reportTable"></tbody></table></div></div>
-      </section>
+
+  <!-- Report metrics -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-head">Total sales</div>
+      <div class="metric-value" id="rSales">₹0</div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-head">Total expenses</div>
+      <div class="metric-value" id="rExpenses">₹0</div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-head">Estimated profit</div>
+      <div class="metric-value" id="rProfit">₹0</div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-head">Orders recorded</div>
+      <div class="metric-value" id="rOrders">0</div>
+    </div>
+  </div>
+
+  <!-- Monthly business summary -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Business summary</h3>
+        <div class="panel-sub">Monthly breakdown for the selected period.</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Sales</th>
+            <th>Expenses</th>
+            <th>Estimated profit</th>
+          </tr>
+        </thead>
+        <tbody id="reportTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+</section>
     </div>
   </main>
 </div>

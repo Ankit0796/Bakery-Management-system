@@ -125,8 +125,150 @@ summary.style.display='none';
   body.innerHTML=rows.slice(0,10).map((p,i)=>`<tr><td><span class="rank-number ${i<3?'rank-top':''}">${i+1}</span></td><td><b>${esc(p.name)}</b></td><td>${p.quantity.toLocaleString('en-IN')}</td><td>${p.orders.toLocaleString('en-IN')}</td><td><b>${money(p.revenue)}</b></td><td>${money(p.quantity?p.revenue/p.quantity:0)}</td></tr>`).join('');
 }
 
-function drawChart(){let labels=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];let y=new Date().getFullYear();let s=labels.map((_,i)=>sum(DATA.orders.filter(o=>String(o.orderDate||'').startsWith(`${y}-${String(i+1).padStart(2,'0')}`)&&o.status!=='Cancelled'),o=>o.totalAmount));let e=labels.map((_,i)=>sum(DATA.expenses.filter(x=>String(x.date||'').startsWith(`${y}-${String(i+1).padStart(2,'0')}`)),x=>x.amount));if(chart)chart.destroy();let ctx=$('salesChart');chart=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Sales',data:s,borderColor:'#b66b45',backgroundColor:'#b66b4520',fill:true,tension:.35},{label:'Expenses',data:e,borderColor:'#6c91a2',backgroundColor:'#6c91a220',fill:true,tension:.35}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,font:{size:10}}}},scales:{y:{beginAtZero:true,ticks:{callback:v=>'₹'+v.toLocaleString('en-IN'),font:{size:10}},grid:{color:'#f0f0ed'}},x:{grid:{display:false},ticks:{font:{size:10}}}}}})}
+function drawChart(range){
+  if(!range) return;
 
+  const start=new Date(range.start+'T00:00:00');
+  const end=new Date(range.end+'T00:00:00');
+
+  const days=Math.round((end-start)/86400000)+1;
+  const daily=range.mode==='month'||days<=31;
+
+  const buckets=[];
+
+  if(daily){
+    const current=new Date(start);
+
+    while(current<=end){
+      const key=localDateKey(current);
+
+      buckets.push({
+        key,
+        label:current.toLocaleDateString('en-IN',{
+          day:'numeric',
+          month:'short'
+        })
+      });
+
+      current.setDate(current.getDate()+1);
+    }
+  }else{
+    const current=new Date(start.getFullYear(),start.getMonth(),1);
+
+    while(current<=end){
+      buckets.push({
+        key:monthKey(localDateKey(current)),
+        label:current.toLocaleDateString('en-IN',{
+          month:'short',
+          year:'numeric'
+        })
+      });
+
+      current.setMonth(current.getMonth()+1);
+    }
+  }
+
+  const getBucket=date=>daily
+    ?String(date||'').slice(0,10)
+    :monthKey(date);
+
+  const sales=buckets.map(b=>sum(
+    DATA.orders.filter(o=>
+      o.status!=='Cancelled' &&
+      isWithinDateRange(o.orderDate,range) &&
+      getBucket(o.orderDate)===b.key
+    ),
+    o=>o.totalAmount
+  ));
+
+  const expenses=buckets.map(b=>sum(
+    DATA.expenses.filter(x=>
+      isWithinDateRange(x.date,range) &&
+      getBucket(x.date)===b.key
+    ),
+    x=>x.amount
+  ));
+
+  const canvas=$('salesChart');
+
+  if(!canvas) return;
+
+  if(chart) chart.destroy();
+
+  chart=new Chart(canvas,{
+    type:'line',
+
+    data:{
+      labels:buckets.map(b=>b.label),
+
+      datasets:[
+        {
+          label:'Sales',
+          data:sales,
+          borderColor:'#b66b45',
+          backgroundColor:'#b66b4520',
+          fill:true,
+          tension:.35,
+          pointRadius:3,
+          pointHoverRadius:5
+        },
+        {
+          label:'Expenses',
+          data:expenses,
+          borderColor:'#6c91a2',
+          backgroundColor:'#6c91a220',
+          fill:true,
+          tension:.35,
+          pointRadius:3,
+          pointHoverRadius:5
+        }
+      ]
+    },
+
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+
+      interaction:{
+        intersect:false,
+        mode:'index'
+      },
+
+      plugins:{
+        legend:{
+          position:'bottom',
+          labels:{
+            usePointStyle:true,
+            boxWidth:8,
+            padding:18,
+            font:{size:11}
+          }
+        }
+      },
+
+      scales:{
+        y:{
+          beginAtZero:true,
+          ticks:{
+            callback:v=>'₹'+v.toLocaleString('en-IN'),
+            font:{size:10}
+          },
+          grid:{color:'#f0f0ed'}
+        },
+
+        x:{
+          grid:{display:false},
+          ticks:{
+            font:{size:10},
+            maxRotation:0,
+            autoSkip:true,
+            maxTicksLimit:12
+          }
+        }
+      }
+    }
+  });
+}
 function refreshAll(){renderDashboard();renderOrders();renderExpenses();renderMenuItems();renderWholesaleMenuItems();renderIngredients();renderRecipes();renderCustomers();renderReports()}
 function monthKey(d){return String(d||'').slice(0,7)}
 function localDateKey(date){
